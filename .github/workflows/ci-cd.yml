@@ -41,25 +41,23 @@ jobs:
             exit /b 1
           )
           nuget restore "PartsUnlimited.sln" -NonInteractive
-
-      - name: Diagnose repository files
+     
+      - name: Build unit test project
         shell: cmd
         run: |
-          cd /d "%GITHUB_WORKSPACE%"
-          echo ===== WORKSPACE =====
-          echo %GITHUB_WORKSPACE%
-          echo ===== ROOT CONTENTS =====
-          dir /a
-          echo ===== SOLUTION FILE =====
-          if exist "PartsUnlimited-aspnet45\PartsUnlimited.sln" (echo FOUND) else (echo NOT FOUND)
-          echo ===== TEST PROJECT FILE =====
-          if exist "PartsUnlimited-aspnet45\test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" (echo FOUND) else (echo NOT FOUND)
-          echo ===== ALL SOLUTION FILES =====
-          dir /s /b "%GITHUB_WORKSPACE%\*.sln" 2>nul
-          echo ===== ALL PROJECT FILES =====
-          dir /s /b "%GITHUB_WORKSPACE%\*.csproj" 2>nul
-          echo ===== GIT TRACKED FILES =====
-          git ls-files "*PartsUnlimited.sln" "*PartsUnlimited.UnitTests.csproj"
+          cd /d "%GITHUB_WORKSPACE%\PartsUnlimited-aspnet45"
+          echo Current directory: %CD%
+          if not exist "test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" (
+            echo ERROR: Project file not found
+            exit /b 1
+          )
+          msbuild "test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" /m /p:Configuration=Release /p:Platform=AnyCPU
+          if errorlevel 1 exit /b 1
+          if not exist "test\PartsUnlimited.UnitTests\bin\Release\PartsUnlimited.UnitTests.dll" (
+            echo ERROR: Build completed but test assembly was not created
+            exit /b 1
+          )
+          echo SUCCESS: Unit test assembly created
 
       - name: Run unit tests
         working-directory: PartsUnlimited-aspnet45
