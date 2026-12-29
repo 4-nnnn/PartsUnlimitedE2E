@@ -42,19 +42,24 @@ jobs:
           )
           nuget restore "PartsUnlimited.sln" -NonInteractive
 
-      - name: Build unit test project
+      - name: Diagnose repository files
         shell: cmd
         run: |
-          set "PROJECT=%GITHUB_WORKSPACE%\PartsUnlimited-aspnet45\test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj"
-          echo Workspace: %GITHUB_WORKSPACE%
-          echo Project: %PROJECT%
-          if not exist "%PROJECT%" (
-            echo ERROR: Project file not found on Runner
-            echo Available project files:
-            dir /s /b "%GITHUB_WORKSPACE%\*.csproj"
-            exit /b 1
-          )
-          msbuild "%PROJECT%" /m /p:Configuration=Release /p:Platform=AnyCPU
+          cd /d "%GITHUB_WORKSPACE%"
+          echo ===== WORKSPACE =====
+          echo %GITHUB_WORKSPACE%
+          echo ===== ROOT CONTENTS =====
+          dir /a
+          echo ===== SOLUTION FILE =====
+          if exist "PartsUnlimited-aspnet45\PartsUnlimited.sln" (echo FOUND) else (echo NOT FOUND)
+          echo ===== TEST PROJECT FILE =====
+          if exist "PartsUnlimited-aspnet45\test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" (echo FOUND) else (echo NOT FOUND)
+          echo ===== ALL SOLUTION FILES =====
+          dir /s /b "%GITHUB_WORKSPACE%\*.sln" 2>nul
+          echo ===== ALL PROJECT FILES =====
+          dir /s /b "%GITHUB_WORKSPACE%\*.csproj" 2>nul
+          echo ===== GIT TRACKED FILES =====
+          git ls-files "*PartsUnlimited.sln" "*PartsUnlimited.UnitTests.csproj"
 
       - name: Run unit tests
         working-directory: PartsUnlimited-aspnet45
