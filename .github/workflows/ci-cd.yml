@@ -43,13 +43,18 @@ jobs:
           nuget restore "PartsUnlimited.sln" -NonInteractive
 
       - name: Build unit test project
-        working-directory: PartsUnlimited-aspnet45
+        shell: cmd
         run: |
-          if not exist "test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" (
-            echo ERROR: Unit test project not found
+          set "PROJECT=%GITHUB_WORKSPACE%\PartsUnlimited-aspnet45\test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj"
+          echo Workspace: %GITHUB_WORKSPACE%
+          echo Project: %PROJECT%
+          if not exist "%PROJECT%" (
+            echo ERROR: Project file not found on Runner
+            echo Available project files:
+            dir /s /b "%GITHUB_WORKSPACE%\*.csproj"
             exit /b 1
           )
-          msbuild "test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" /m /p:Configuration=Release /p:Platform=AnyCPU
+          msbuild "%PROJECT%" /m /p:Configuration=Release /p:Platform=AnyCPU
 
       - name: Run unit tests
         working-directory: PartsUnlimited-aspnet45
