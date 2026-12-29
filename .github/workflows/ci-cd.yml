@@ -25,24 +25,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Find solution file
-        run: |
-          cd /d "%GITHUB_WORKSPACE%"
-          echo Workspace: %GITHUB_WORKSPACE%
-          echo Root contents:
-          dir /a
-          set "SOLUTION="
-          for /r "%GITHUB_WORKSPACE%" %%F in (PartsUnlimited.sln) do if not defined SOLUTION set "SOLUTION=%%F"
-          if not defined SOLUTION (
-            echo ERROR: PartsUnlimited.sln was not found.
-            dir /s /b "%GITHUB_WORKSPACE%\*.sln"
-            exit /b 1
-          )
-          for %%I in ("%SOLUTION%") do set "SOLUTION_DIR=%%~dpI"
-          echo Found solution: %SOLUTION%
-          >>"%GITHUB_ENV%" echo SOLUTION=%SOLUTION%
-          >>"%GITHUB_ENV%" echo SOLUTION_DIR=%SOLUTION_DIR%
-
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v3
 
@@ -50,27 +32,42 @@ jobs:
         uses: NuGet/setup-nuget@v4
 
       - name: Restore NuGet packages
-        run: nuget restore "%SOLUTION%" -NonInteractive
+        working-directory: PartsUnlimited-aspnet45
+        run: |
+          echo Current directory: %CD%
+          if not exist "PartsUnlimited.sln" (
+            echo ERROR: PartsUnlimited.sln not found
+            dir /a
+            exit /b 1
+          )
+          nuget restore "PartsUnlimited.sln" -NonInteractive
 
-      - name: Build solution
-        run: msbuild "%SOLUTION%" /m /p:Configuration=Release "/p:Platform=Any CPU"
+      - name: Build unit test project
+        working-directory: PartsUnlimited-aspnet45
+        run: |
+          if not exist "test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" (
+            echo ERROR: Unit test project not found
+            exit /b 1
+          )
+          msbuild "test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" /m /p:Configuration=Release /p:Platform=AnyCPU
 
       - name: Run unit tests
+        working-directory: PartsUnlimited-aspnet45
         run: |
-          set "TEST_DLL=%SOLUTION_DIR%test\PartsUnlimited.UnitTests\bin\Release\PartsUnlimited.UnitTests.dll"
+          set "TEST_DLL=%CD%\test\PartsUnlimited.UnitTests\bin\Release\PartsUnlimited.UnitTests.dll"
           if not exist "%TEST_DLL%" (
-            echo ERROR: Unit test assembly was not found.
+            echo ERROR: Test assembly not found
             exit /b 1
           )
           set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
           if not exist "%VSWHERE%" (
-            echo ERROR: Visual Studio Installer vswhere.exe was not found.
+            echo ERROR: vswhere.exe not found
             exit /b 1
           )
           set "VSTEST="
           for /f "usebackq delims=" %%I in (`"%VSWHERE%" -latest -products * -find "Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe"`) do if not defined VSTEST set "VSTEST=%%I"
           if not defined VSTEST (
-            echo ERROR: VSTest is not installed. Install Visual Studio Test Tools.
+            echo ERROR: VSTest not found
             exit /b 1
           )
-          "%VSTEST%" "%TEST_DLL%" /TestAdapterPath:"%SOLUTION_DIR%packages\MSTest.TestAdapter.1.1.10-rc2\build\net45"
+          "%VSTEST%" "%TEST_DLL%" /TestAdapterPath:"%CD%\packages\MSTest.TestAdapter.1.1.10-rc2\build\net45"
