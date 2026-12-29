@@ -28,12 +28,17 @@ jobs:
       - name: Restore NuGet packages
         run: nuget restore PartsUnlimited-aspnet45/PartsUnlimited.sln
 
+
       - name: Build unit test project
-        run: >
-          msbuild PartsUnlimited-aspnet45/test/PartsUnlimited.UnitTests/PartsUnlimited.UnitTests.csproj
-          /p:Configuration=Release
-          /p:Platform="Any CPU"
-          /m
+        shell: cmd
+        run: |
+          echo Workspace: %GITHUB_WORKSPACE%
+          if not exist "%GITHUB_WORKSPACE%\PartsUnlimited-aspnet45\test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" (
+            echo ERROR: Project file not found
+            dir "%GITHUB_WORKSPACE%\PartsUnlimited-aspnet45"
+            exit /b 1
+          )
+          msbuild "%GITHUB_WORKSPACE%\PartsUnlimited-aspnet45\test\PartsUnlimited.UnitTests\PartsUnlimited.UnitTests.csproj" /p:Configuration=Release /p:Platform=AnyCPU /m
 
       - name: Run unit tests
         uses: microsoft/vstest-action@v1.0.0
