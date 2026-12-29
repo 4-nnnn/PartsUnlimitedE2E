@@ -1,3 +1,4 @@
+
 name: PartsUnlimited CI
 
 on:
@@ -7,7 +8,42 @@ on:
 
 jobs:
   build:
-    runs-on: self-hosted
+    name: Restore, build and test
+    runs-on: [self-hosted, windows, x64]
+
     steps:
-      - name: Get source code
+      - name: Checkout source code
         uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v4
+
+      - name: Restore NuGet packages
+        run: nuget restore PartsUnlimited-aspnet45/PartsUnlimited.sln
+
+      - name: Build unit test project
+        run: >
+          msbuild PartsUnlimited-aspnet45/test/PartsUnlimited.UnitTests/PartsUnlimited.UnitTests.csproj
+          /p:Configuration=Release
+          /p:Platform="Any CPU"
+          /m
+
+      - name: Run unit tests
+        uses: microsoft/vstest-action@v1.0.0
+        with:
+          testAssembly: PartsUnlimited.UnitTests.dll
+          searchFolder: PartsUnlimited-aspnet45/test/PartsUnlimited.UnitTests/bin/Release
+          runInParallel: true
+
+      - name: Upload build output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PartsUnlimited-build
+          path: |
+            PartsUnlimited-aspnet45/src/PartsUnlimitedWebsite/bin/
+            PartsUnlimited-aspnet45/test/PartsUnlimited.UnitTests/bin/Release/
+          if-no-files-found: warn
