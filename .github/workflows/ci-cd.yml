@@ -1,0 +1,76 @@
+
+name: PartsUnlimited YAML CI
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Restore, build and test
+    runs-on: [self-hosted, windows, x64]
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Find solution file
+        run: |
+          cd /d "%GITHUB_WORKSPACE%"
+          echo Workspace: %GITHUB_WORKSPACE%
+          echo Root contents:
+          dir /a
+          set "SOLUTION="
+          for /r "%GITHUB_WORKSPACE%" %%F in (PartsUnlimited.sln) do if not defined SOLUTION set "SOLUTION=%%F"
+          if not defined SOLUTION (
+            echo ERROR: PartsUnlimited.sln was not found.
+            dir /s /b "%GITHUB_WORKSPACE%\*.sln"
+            exit /b 1
+          )
+          for %%I in ("%SOLUTION%") do set "SOLUTION_DIR=%%~dpI"
+          echo Found solution: %SOLUTION%
+          >>"%GITHUB_ENV%" echo SOLUTION=%SOLUTION%
+          >>"%GITHUB_ENV%" echo SOLUTION_DIR=%SOLUTION_DIR%
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v4
+
+      - name: Restore NuGet packages
+        run: nuget restore "%SOLUTION%" -NonInteractive
+
+      - name: Build solution
+        run: msbuild "%SOLUTION%" /m /p:Configuration=Release "/p:Platform=Any CPU"
+
+      - name: Run unit tests
+        run: |
+          set "TEST_DLL=%SOLUTION_DIR%test\PartsUnlimited.UnitTests\bin\Release\PartsUnlimited.UnitTests.dll"
+          if not exist "%TEST_DLL%" (
+            echo ERROR: Unit test assembly was not found.
+            exit /b 1
+          )
+          set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+          if not exist "%VSWHERE%" (
+            echo ERROR: Visual Studio Installer vswhere.exe was not found.
+            exit /b 1
+          )
+          set "VSTEST="
+          for /f "usebackq delims=" %%I in (`"%VSWHERE%" -latest -products * -find "Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe"`) do if not defined VSTEST set "VSTEST=%%I"
+          if not defined VSTEST (
+            echo ERROR: VSTest is not installed. Install Visual Studio Test Tools.
+            exit /b 1
+          )
+          "%VSTEST%" "%TEST_DLL%" /TestAdapterPath:"%SOLUTION_DIR%packages\MSTest.TestAdapter.1.1.10-rc2\build\net45"
